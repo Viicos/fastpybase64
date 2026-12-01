@@ -15,7 +15,7 @@ from matplotlib import font_manager
 HERE = os.path.dirname(os.path.abspath(__file__))
 MACHINE = "Intel Xeon Gold 6548N (Emerald Rapids)"
 PYTHON = "Python 3.14.10"
-SOFTWARE = "fastpybase64 0.2.3 (simdutf 9.5.1)  ·  pybase64 1.5.1"
+SOFTWARE = "fastpybase64 0.2.4 (simdutf 9.5.1)  ·  pybase64 1.5.1"
 
 THEMES = {
     "light": dict(bg="#ffffff", text="#111111", sub="#555555", meta="#8a8a8a", grid="#e2e2e2",
@@ -87,9 +87,9 @@ chart("perf_decode",
       "Decoding base64 in Python",
       "b64decode of 64 KiB of random bytes, base64 encoded",
       META,
-      [("fastpybase64", "b64decode", 30.97, True),
-       ("fastpybase64", "validate=True", 29.51, True),
-       ("pybase64", "validate=True", 14.72, False),
+      [("fastpybase64", "b64decode", 31.92, True),
+       ("fastpybase64", "validate=True", 29.66, True),
+       ("pybase64", "validate=True", 14.70, False),
        ("pybase64", "b64decode", 3.44, False),
        ("base64 (stdlib)", "b64decode", 1.05, False),
        ("base64 (stdlib)", "validate=True", 0.52, False)],
@@ -99,10 +99,10 @@ chart("perf_encode",
       "Encoding base64 in Python",
       "64 KiB of random bytes",
       META,
-      [("pybase64", "b64encode", 32.08, False),
-       ("fastpybase64", "b64encode", 30.62, True),
-       ("fastpybase64", "urlsafe_b64encode", 30.26, True),
-       ("pybase64", "urlsafe_b64encode", 9.83, False),
+      [("fastpybase64", "b64encode", 30.94, True),
+       ("fastpybase64", "urlsafe_b64encode", 30.52, True),
+       ("pybase64", "b64encode", 30.34, False),
+       ("pybase64", "urlsafe_b64encode", 9.47, False),
        ("base64 (stdlib)", "b64encode", 0.97, False),
        ("base64 (stdlib)", "urlsafe_b64encode", 0.71, False)],
       "Encoding speed", "GB/s of binary data", " GB/s")
@@ -111,8 +111,8 @@ chart("perf_mime",
       "Decoding MIME base64 in Python",
       "b64decode of 64 KiB, lines of 76 characters ending with CRLF",
       META,
-      [("fastpybase64", "b64decode", 21.38, True),
-       ("pybase64", "b64decode", 2.93, False),
+      [("fastpybase64", "b64decode", 21.18, True),
+       ("pybase64", "b64decode", 2.92, False),
        ("base64 (stdlib)", "b64decode", 1.04, False)],
       "Decoding speed", "GB/s of binary data", " GB/s")
 

@@ -1,11 +1,16 @@
 """Compare fastpybase64 with the standard library and pybase64.
 
-Usage: python bench.py [--sizes 16,1024,1048576] [--time 0.2] [--same-process]
-                       [--exact-sizing]
+Usage: python bench.py [--sizes 16,1024,1048576] [--time 0.2] [--processes 8]
+                       [--same-process] [--exact-sizing]
 
 Throughput is reported in GB/s of *binary* (decoded) data for both encoding
-and decoding, so that the numbers of the two directions are comparable. For
-each case we report the best of several repetitions.
+and decoding, so that the numbers of the two directions are comparable.
+
+Each case runs in several fresh processes (--processes). Each process keeps the
+best of several repetitions, and we report the median across processes. The
+processes place the buffers at different addresses: on x64, the speed of a
+kernel can change by 10% with where its input and output land in memory, so a
+single process can favor one library over another by chance.
 """
 
 import argparse
@@ -14,6 +19,7 @@ import json
 import os
 import platform
 import random
+import statistics
 import subprocess
 import sys
 import tempfile
@@ -89,7 +95,15 @@ def measure_libraries(op, arg, size, min_time, repeat):
     return speeds
 
 
-def run_in_child(op, arg, size, args):
+def layout_padding(index, count):
+    """Size of the block allocated between the input and the outputs in the
+    child process number `index`. It is larger than the free blocks left by
+    startup, so glibc carves it from the top of the heap and the blocks
+    allocated after it move; its sizes spread over 4 KiB."""
+    return 98304 + (index * 4096 // count) // 64 * 64
+
+
+def run_in_child(op, arg, size, args, padding):
     # Each measurement runs in a fresh process that reads its input from a
     # file. The allocator remembers what was freed before: glibc raises its
     # mmap threshold after freeing a large block, so building the input (or
@@ -101,13 +115,20 @@ def run_in_child(op, arg, size, args):
         out = subprocess.run(
             [sys.executable, __file__, "--child", f.name, "--ops", op,
              "--sizes", str(size), "--time", str(args.time),
-             "--repeat", str(args.repeat)]
+             "--repeat", str(args.repeat), "--padding", str(padding)]
             + (["--exact-sizing"] if args.exact_sizing else []),
             check=True, stdout=subprocess.PIPE, text=True,
         ).stdout
     finally:
         os.unlink(f.name)
     return json.loads(out)
+
+
+def run_in_children(op, arg, size, args):
+    """Median across args.processes child processes of {library: GB/s}."""
+    runs = [run_in_child(op, arg, size, args, layout_padding(i, args.processes))
+            for i in range(args.processes)]
+    return {name: statistics.median(run[name] for run in runs) for name in runs[0]}
 
 
 def main():
@@ -119,6 +140,12 @@ def main():
     )
     parser.add_argument("--time", type=float, default=0.2, help="seconds per sample")
     parser.add_argument("--repeat", type=int, default=5)
+    parser.add_argument(
+        "--processes",
+        type=int,
+        default=8,
+        help="fresh processes per case, each with another buffer layout; the median is reported",
+    )
     parser.add_argument(
         "--ops", default=",".join(OPERATIONS), help="comma-separated operations"
     )
@@ -133,6 +160,7 @@ def main():
         help="call fastpybase64.set_exact_sizing(True) before measuring",
     )
     parser.add_argument("--child", metavar="FILE", help=argparse.SUPPRESS)
+    parser.add_argument("--padding", type=int, default=0, help=argparse.SUPPRESS)
     args = parser.parse_args()
     sizes = [int(s) for s in args.sizes.split(",")]
     ops = args.ops.split(",")
@@ -144,8 +172,12 @@ def main():
     if args.child:
         with open(args.child, "rb") as f:
             arg = f.read()
+        # Allocated after the input, so the outputs land at another offset
+        # from it (see layout_padding); kept alive until the end.
+        padding = bytearray(args.padding)
         speeds = measure_libraries(ops[0], arg, sizes[0], args.time, args.repeat)
         print(json.dumps(speeds))
+        del padding
         return
     print_header()
     run(ops, sizes, args)
@@ -181,7 +213,7 @@ def run(ops, sizes, args):
             if args.same_process:
                 speeds = measure_libraries(op, arg, size, args.time, args.repeat)
             else:
-                speeds = run_in_child(op, arg, size, args)
+                speeds = run_in_children(op, arg, size, args)
             row = [human_size(size)] + [f"{speeds[n]:.2f}" for n in names]
             row.append(f"{speeds['fastpybase64'] / speeds['base64 (stdlib)']:.1f}x")
             if "pybase64" in speeds:
