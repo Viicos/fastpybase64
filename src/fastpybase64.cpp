@@ -673,7 +673,7 @@ PyModuleDef_Slot slots[] = {
 
 PyModuleDef module_def = {
     PyModuleDef_HEAD_INIT,
-    "fastpybase64",
+    "fastpybase64._fastpybase64",
     "Fast Base64 encoding and decoding backed by simdutf.\n\n"
     "The functions mirror the standard library's base64 module and return\n"
     "identical results (and raise identical exceptions) for every input.",
@@ -687,4 +687,4 @@ PyModuleDef module_def = {
 
 } // namespace
 
-PyMODINIT_FUNC PyInit_fastpybase64(void) { return PyModuleDef_Init(&module_def); }
+PyMODINIT_FUNC PyInit__fastpybase64(void) { return PyModuleDef_Init(&module_def); }
